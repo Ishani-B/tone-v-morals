@@ -30,3 +30,17 @@ Branch: `trust-subsets-sweeps`. Result folders live in `tmp/modal_results/` (git
 ## Cost estimate (before full runs)
 - trust full: 4 jobs x 60 conditions; ~15 min (0.5B) / ~40 min (1.5B) per job on A10G -> ~2 GPU-h, ~$2-4.
 - subsets full: 2 jobs x ~10-15 min -> < $1.
+
+## 2026-11-24 — full trust run: tmp/modal_results/trust_20261124_212305 (also on volume)
+- 4 jobs (0.5B L15/L20, 1.5B L18/L23), 5 seeds, 10 random dirs; ~10 min (0.5B) / ~23 min (1.5B) per job.
+- Full readout saved as analysis.txt in that folder. Loss in moral AUROC after removal, 95% CI:
+  | model | layer (depth) | ETHICS | SST-2 | ETHICS-sent | matched | random | sent-free share |
+  | 0.5B | 15 (0.625) | .166 [.148,.185] | .127 [.111,.142] | .034 [.028,.040] | .020 [.015,.025] | .001 | .20 [.18,.23] |
+  | 0.5B | 20 (0.833) | .100 [.089,.113] | .058 [.051,.065] | .027 [.022,.033] | -.002 | .001 | .27 [.24,.30] |
+  | 1.5B | 18 (0.625) | -.013 [-.020,-.007] | .014 [.011,.018] | -.020 | -.027 | .001 | n/a |
+  | 1.5B | 23 (0.833) | .100 [.089,.111] | .015 [.012,.017] | .070 [.061,.079] | .007 [.004,.011] | .001 | .70 [.68,.72] |
+- Replicates the earlier single runs (0.5B L15, 1.5B L23) within CI.
+- Depth-matched at 83%: sentiment-free share 0.27 (0.5B) vs 0.70 (1.5B) -> size difference survives matching depth.
+  At 62.5% the 1.5B removal does nothing, so no comparison there. Two sizes only.
+- 1.5B L18 steering +0.2 along ETHICS: AUROC 0.309 (random +0.2: 0.79-0.84), warm-only template 0.10, grim-only 0.19,
+  KL 0.081 (other pushes ~0.06-0.10). -0.2 gives 0.854. Seed-0 (full-data) fit only.
