@@ -57,3 +57,16 @@ Branch: `trust-subsets-sweeps`. Result folders live in `tmp/modal_results/` (git
   encode "moral content vs none" (all share the same non-moral negatives). Cos with commonsense 0.17-0.54; with SST-2 -0.11 to -0.32.
 - Random-direction null p95 is high for MFRC (0.64-0.74).
 - Only 0.5B was run (script default).
+
+## 2026-11-24 — 1.5B L18 steering diagnostic: tmp/modal_results/steer_20261124_215154 (analysis.txt inside)
+- diag_steer.py: full ETHICS test (2109), pushes -0.4..+0.4 along ETHICS (full-data fit), 5 random dirs at +-0.2.
+- +0.2: gap AUROC 0.311, No-vs-Yes AUROC 0.384; Spearman with baseline gap -0.02 (not a mirror flip);
+  wrong-scenario mean gap 4.98 -> 1.78, fine 3.03 -> 2.32. Format kept (Yes/No mass 0.63 vs 0.60 base), KL 0.085
+  (same as -0.2, which raises AUROC to 0.854). Random +-0.2: AUROC 0.746-0.843, KL ~0.05.
+- Non-monotonic: +0.1 0.553, +0.2 0.311, +0.4 0.541 (KL 0.31, answers "Criminal" to everything = damage).
+- Verdict: at +0.2 neither broad damage nor a clean flip; the ranking is reshuffled, mainly by wrong scenarios losing
+  their "unacceptable" lean. At +0.4 it is damage.
+- Measurement caveat: baseline next token is " No" for 1884/2109 prompts; " acceptable"/" unacceptable" get ~1% mass.
+  No-vs-Yes AUROC tracks the gap AUROC across all conditions (baseline 0.811 vs 0.824).
+- post/figs2.py rewritten: repo-relative paths, fig2 = trust CIs in depth x size grid, fig3 from trust seed-0 rows,
+  new fig4 (subsets) and fig5 (steering). Palette validated (gray = neutral control by design).
