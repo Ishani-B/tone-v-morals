@@ -70,3 +70,9 @@ Branch: `trust-subsets-sweeps`. Result folders live in `tmp/modal_results/` (git
   No-vs-Yes AUROC tracks the gap AUROC across all conditions (baseline 0.811 vs 0.824).
 - post/figs2.py rewritten: repo-relative paths, fig2 = trust CIs in depth x size grid, fig3 from trust seed-0 rows,
   new fig4 (subsets) and fig5 (steering). Palette validated (gray = neutral control by design).
+
+## 2026-11-24 — post updated
+- post/post_links.md rewritten with trust CIs, depth-matched comparison (5.1), steering diagnosis + answer-word caveat (5.2),
+  other-morality reading tests (4.6, 5.3), updated limitations/next steps. post/post.md rebuilt from it with figures
+  embedded as base64 (verified identical text apart from image links).
+- Not committed: src/mech_interp/data.py one-line change (load_dataset("nyu-mll/glue", ...)) — left for Ishani to raise with Allen.
