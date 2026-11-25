@@ -60,6 +60,11 @@ def main():
             print(f"{r['dataset']:<26}{r['bad_side']:<24}{cell('auroc_full'):>17}{cell('auroc_minus_span'):>17}{cell('auroc_matched'):>17}"
                   f"{r['auroc_sst2_alone']:>7.2f}{r['auroc_full_probe']:>7.2f}{r['auroc_random_p95']:>6.2f}{ret:>6.2f}"
                   f"  {r['sentiment_gap_d']:>+8.2f}      {v}")
+        util = [r for r in sel if r["dataset"] == "ethics_utilitarianism"]
+        if util and verdict(util[0])[0] >= 0.7:
+            print("  CAUTION: utilitarianism (sentiment by construction) keeps most of its separation after the span is removed,"
+                  "\n  so the 'minus span' readout cannot tell sentiment from non-sentiment here. Lean on the matched column and"
+                  "\n  on causal tests, not on the verdict column.")
         print("  SST-2 = how well the sentiment direction alone separates the classes. probe = ceiling from a full-vector classifier."
               "\n  null = 95th percentile of random directions. kept = share of the above-chance separation left after removing the confound span."
               "\n  sentiment gap = how far apart the two sides sit along the sentiment axis, in standard deviations.")

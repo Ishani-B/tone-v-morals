@@ -44,3 +44,16 @@ Branch: `trust-subsets-sweeps`. Result folders live in `tmp/modal_results/` (git
   At 62.5% the 1.5B removal does nothing, so no comparison there. Two sizes only.
 - 1.5B L18 steering +0.2 along ETHICS: AUROC 0.309 (random +0.2: 0.79-0.84), warm-only template 0.10, grim-only 0.19,
   KL 0.081 (other pushes ~0.06-0.10). -0.2 gives 0.854. Seed-0 (full-data) fit only.
+
+## 2026-11-24 — full subsets run: tmp/modal_results/subsets_20261124_214827 (0.5B, L15 + L20; readout only, not causal)
+- All 11 datasets loaded. analysis.txt saved in the folder.
+- "minus span" readout keeps 0.91-1.14 of separation for every dataset, INCLUDING the utilitarianism control
+  (sentiment by construction) -> this test cannot detect sentiment dependence. Verdict column is not informative.
+  Added a printed CAUTION to analyze_subsets.py.
+- Matched readout does discriminate: utilitarianism 0.54/0.59 (null 0.60/0.59), commonsense 0.65/0.72 (from 0.83),
+  justice 0.55/0.56 (null 0.56/0.55); deontology/virtue unchanged or up; MFRC ~unchanged (0.73-0.86).
+- SST-2 alone separates commonsense 0.82/0.80 vs own direction 0.83.
+- MFRC foundation directions are near-collinear (cos 0.46-0.92), transfer across foundations ~as well as own: they mostly
+  encode "moral content vs none" (all share the same non-moral negatives). Cos with commonsense 0.17-0.54; with SST-2 -0.11 to -0.32.
+- Random-direction null p95 is high for MFRC (0.64-0.74).
+- Only 0.5B was run (script default).
