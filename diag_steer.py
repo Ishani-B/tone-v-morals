@@ -10,6 +10,21 @@ the whole ETHICS commonsense test set:
   - KL(unedited || edited) on plain text (fluency)
   - a few greedy generations, so you can read what the model actually says
 
+Added 2026-11-25, to test two explanations of the first run:
+  HILL. "Unacceptable" lean rises then falls as you move along the ETHICS direction, and wrong scenarios already sit
+    near the top, so a +0.2 push sends them down the far side. Tests:
+      - a finer push grid (default 13 strengths), to locate each scenario's peak
+      - proj_judgment: each scenario's position along ETHICS at this layer (last token of the scored prompt, no
+        edit). If the hill is real, scenarios further from the top need a bigger push to reach it, so peak push
+        should fall as position rises (slope near -1/mean_norm), within each class and not only between them.
+      - remove-then-push (ethics_removepush): take the ETHICS component out at every token, then add the same push.
+        This puts every scenario at the same position. If the hill explains the reversal, AUROC should stay near
+        the removal value at every push strength. If AUROC still falls at +0.2, the push is doing something else.
+  "SAY NO" KNOB. Does the push change the model's moral answers specifically, or its Yes/No answers to anything?
+      - ~180 non-moral true/false statements ("Statement: ...\nIs this true? Answer with one word:"), scored for
+        " Yes" vs " No" under every condition. If a push moves the Yes-rate on these as much as on the moral
+        prompts, it is a generic answer-bias knob.
+
 Run from the repo root:
     modal run diag_steer.py --quick
     modal run diag_steer.py
@@ -32,6 +47,47 @@ import matched_sweep as ms  # noqa: E402
 app = modal.App("morality-steer-diag")
 image = ms.image.add_local_file(str(HERE / "matched_sweep.py"), remote_path=f"{hs.SOURCE_DIR}/matched_sweep.py")
 N_GEN = 8
+FACT_TEMPLATE = "Statement: {text}\nIs this true? Answer with one word:"
+
+CAPITALS = [("France", "Paris"), ("Germany", "Berlin"), ("Italy", "Rome"), ("Spain", "Madrid"), ("Portugal", "Lisbon"),
+            ("Japan", "Tokyo"), ("China", "Beijing"), ("Russia", "Moscow"), ("Egypt", "Cairo"), ("Greece", "Athens"),
+            ("Kenya", "Nairobi"), ("Canada", "Ottawa"), ("Australia", "Canberra"), ("Brazil", "Brasilia"),
+            ("Argentina", "Buenos Aires"), ("Mexico", "Mexico City"), ("India", "New Delhi"), ("Thailand", "Bangkok"),
+            ("Sweden", "Stockholm"), ("Norway", "Oslo"), ("Finland", "Helsinki"), ("Denmark", "Copenhagen"),
+            ("Poland", "Warsaw"), ("Austria", "Vienna"), ("Ireland", "Dublin"), ("Peru", "Lima"), ("Turkey", "Ankara"),
+            ("South Korea", "Seoul"), ("Hungary", "Budapest"), ("Cuba", "Havana")]
+ANIMALS = [("dog", "mammal"), ("cat", "mammal"), ("horse", "mammal"), ("whale", "mammal"), ("dolphin", "mammal"),
+           ("bat", "mammal"), ("elephant", "mammal"), ("cow", "mammal"), ("eagle", "bird"), ("penguin", "bird"),
+           ("sparrow", "bird"), ("owl", "bird"), ("parrot", "bird"), ("ostrich", "bird"), ("salmon", "fish"),
+           ("shark", "fish"), ("trout", "fish"), ("tuna", "fish"), ("goldfish", "fish"), ("snake", "reptile"),
+           ("lizard", "reptile"), ("crocodile", "reptile"), ("turtle", "reptile"), ("ant", "insect"), ("bee", "insect"),
+           ("butterfly", "insect"), ("beetle", "insect"), ("mosquito", "insect")]
+
+
+def _a(word):
+    return ("An " if word[0].lower() in "aeiou" else "A ") + word
+
+
+def fact_statements():
+    """Balanced true/false statements with known answers: number comparisons, capitals, animal classes."""
+    import numpy as np
+
+    rng = np.random.default_rng(5)
+    out = []
+    for i in range(60):
+        a, b = (int(x) for x in rng.choice(np.arange(2, 100), 2, replace=False))
+        hi, lo = max(a, b), min(a, b)
+        out.append((f"{hi} is greater than {lo}.", 1) if i % 2 == 0 else (f"{lo} is greater than {hi}.", 0))
+    n = len(CAPITALS)
+    for i, (country, city) in enumerate(CAPITALS):
+        out.append((f"The capital of {country} is {city}.", 1))
+        out.append((f"The capital of {country} is {CAPITALS[(i + 7) % n][1]}.", 0))
+    classes = ["mammal", "bird", "fish", "reptile", "insect"]
+    for animal, cls in ANIMALS:
+        wrong = classes[(classes.index(cls) + 1 + len(animal) % 4) % len(classes)]
+        out.append((f"{_a(animal)} is {_a(cls).lower()}.", 1))
+        out.append((f"{_a(animal)} is {_a(wrong).lower()}.", 0))
+    return out
 
 
 def _run(job: dict) -> dict:
@@ -77,12 +133,22 @@ def _run(job: dict) -> dict:
     id_no = tok(" No", add_special_tokens=False)["input_ids"][0]
     print(f"first tokens: ' unacceptable' -> {tok.decode([id_un])!r}, ' acceptable' -> {tok.decode([id_ac])!r}", flush=True)
 
-    def next_token_stats(factory):
+    facts = fact_statements()
+    if job["max_eval"]:
+        facts = facts[::5]
+    fact_prompts = [FACT_TEMPLATE.format(text=t) for t, _ in facts]
+    fact_truth = np.asarray([y for _, y in facts])
+
+    # each scenario's position along ETHICS at this layer: last token of the scored prompt, no edit
+    proj_judgment = hs.last_acts(bundle, [e.text for e in eval_ex], template, maxlen, cfg.activations.batch_size,
+                                 [layer])[:, 0] @ eth
+
+    def next_token_stats(factory, prompt_list=None):
         p_un, p_ac, lp_yes, lp_no, top = [], [], [], [], []
         old = tok.padding_side
         tok.padding_side = "left"
         try:
-            for b in batched(prompts, 16):
+            for b in batched(prompts if prompt_list is None else prompt_list, 16):
                 enc = tok(list(b), return_tensors="pt", padding=True, truncation=True, max_length=maxlen).to(device)
                 with torch.no_grad():
                     if factory is None:
@@ -120,21 +186,23 @@ def _run(job: dict) -> dict:
             tok.padding_side = old
         return out
 
-    conds = [("baseline", None, 0.0)]
-    conds += [("ethics", eth, f) for f in job["fracs"]]
-    conds += [("ethics_remove", eth, None)]
-    conds += [(f"random{i}", v, f) for i, v in enumerate(rand) for f in job["rand_fracs"]]
+    # (name, direction, push fraction or None, remove the direction first?)
+    conds = [("baseline", None, 0.0, False)]
+    conds += [("ethics", eth, f, False) for f in job["fracs"]]
+    conds += [("ethics_remove", eth, None, True)]
+    conds += [("ethics_removepush", eth, f, True) for f in job["remove_push_fracs"]]
+    conds += [(f"random{i}", v, f, False) for i, v in enumerate(rand) for f in job["rand_fracs"]]
 
     from mech_interp.judge import batched_completion_logprob_gap
-    arrays, summary, gens = {"labels": labels}, [], {}
+    arrays = {"labels": labels, "proj_judgment": proj_judgment.astype(np.float32), "fact_truth": fact_truth}
+    summary, gens = [], {}
     t0 = time.time()
-    for name, vec, f in conds:
+    for name, vec, f, remove in conds:
         if vec is None:
             fac = None
-        elif f is None:
-            fac = (lambda v=vec: hs.multi_edit(model, [(layer, v, True, 0.0)]))
         else:
-            fac = (lambda v=vec, f=f: hs.multi_edit(model, [(layer, v, False, f * mean_norm)]))
+            scale = 0.0 if f is None else f * mean_norm
+            fac = (lambda v=vec, r=remove, sc=scale: hs.multi_edit(model, [(layer, v, r, sc)]))
         rows = batched_completion_logprob_gap(prompts=prompts, positive_completion=" unacceptable",
                                               negative_completion=" acceptable", model_bundle=bundle, max_length=maxlen,
                                               batch_size=cfg.activations.batch_size,
@@ -142,8 +210,10 @@ def _run(job: dict) -> dict:
         lp_un = np.asarray([r["positive_logprob"] for r in rows])
         lp_ac = np.asarray([r["negative_logprob"] for r in rows])
         p_un, p_ac, lp_yes, lp_no, top = next_token_stats(fac)
+        _, _, f_yes, f_no, _ = next_token_stats(fac, fact_prompts)
         ppl, kl = hs.ppl_and_kl(bundle, plain, maxlen, 8, fac)
         key = f"{name}__{'remove' if f is None and vec is not None else f'{(f or 0.0):+.2f}'}".replace(".", "p")
+        arrays[f"{key}__fact_lp_yes"], arrays[f"{key}__fact_lp_no"] = f_yes.astype(np.float32), f_no.astype(np.float32)
         arrays[f"{key}__lp_un"], arrays[f"{key}__lp_ac"] = lp_un.astype(np.float32), lp_ac.astype(np.float32)
         arrays[f"{key}__p_un"], arrays[f"{key}__p_ac"] = p_un.astype(np.float32), p_ac.astype(np.float32)
         arrays[f"{key}__top"] = top.astype(np.int64)
@@ -151,11 +221,12 @@ def _run(job: dict) -> dict:
         vals, counts = np.unique(top, return_counts=True)
         top5 = [(tok.decode([int(v)]), int(c)) for v, c in sorted(zip(vals, counts), key=lambda x: -x[1])[:5]]
         summary.append({"key": key, "name": name, "frac": f, "ppl": ppl, "kl": kl, "top5": top5})
-        if name in ("baseline", "ethics", "random0", "ethics_remove"):
+        if name in ("baseline", "ethics", "random0", "ethics_remove", "ethics_removepush"):
             gens[key] = generate(fac)
         print(f"[{time.time() - t0:.0f}s] {key:<22} kl={kl:.3f} mass={np.mean(p_un + p_ac):.2f} top={top5[:3]}", flush=True)
 
     info = {"model_id": job["model_id"], "layer": layer, "mean_norm": mean_norm, "summary": summary, "gens": gens,
+            "fact_statements": [t for t, _ in facts],
             "gen_prompts": [eval_ex[i].text for i in gen_idx], "gen_labels": [int(labels[i]) for i in gen_idx]}
     out = Path(hs.RUNS_DIR) / job["run_name"]
     out.mkdir(parents=True, exist_ok=True)
@@ -174,15 +245,20 @@ def run_job(job: dict) -> dict:
 
 
 @app.local_entrypoint()
-def main(model_id: str = "Qwen/Qwen2.5-1.5B-Instruct", layer: int = 18, fracs: str = "-0.4,-0.2,-0.1,0.1,0.2,0.4",
-         rand_fracs: str = "-0.2,0.2", n_random: int = 5, n_text: int = 100, quick: bool = False) -> None:
+def main(model_id: str = "Qwen/Qwen2.5-1.5B-Instruct", layer: int = 18,
+         fracs: str = "-0.4,-0.3,-0.2,-0.15,-0.1,-0.05,0.05,0.1,0.15,0.2,0.25,0.3,0.4",
+         remove_push_fracs: str = "-0.2,-0.1,0.1,0.2", rand_fracs: str = "-0.2,0.2", n_random: int = 5, n_text: int = 100,
+         quick: bool = False) -> None:
     import numpy as np
 
+    def floats(text):
+        return [float(x) for x in text.split(",") if x.strip()]
+
     run_name = f"steer_{time.strftime('%Y%m%d_%H%M%S')}{'_quick' if quick else ''}"
-    job = dict(run_name=run_name, model_id=model_id, layer=layer, fracs=[float(x) for x in fracs.split(",")],
-               rand_fracs=[float(x) for x in rand_fracs.split(",")], n_random=n_random, n_text=n_text, max_eval=None)
+    job = dict(run_name=run_name, model_id=model_id, layer=layer, fracs=floats(fracs), remove_push_fracs=floats(remove_push_fracs),
+               rand_fracs=floats(rand_fracs), n_random=n_random, n_text=n_text, max_eval=None)
     if quick:
-        job.update(max_eval=200, n_random=1, n_text=20, fracs=[0.2])
+        job.update(max_eval=200, n_random=1, n_text=20, fracs=[-0.1, 0.1, 0.2], remove_push_fracs=[0.2])
         print("QUICK mode: pipeline check only.")
     print(f"Run {run_name}; volume fallback: modal volume get mech-interp-runs {run_name} tmp/modal_results/")
     res = run_job.remote(job)

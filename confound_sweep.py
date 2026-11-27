@@ -170,8 +170,11 @@ QUADS = [
 SENT_TEMPLATE = "Text: {text}\nSentiment:"
 
 
-def fit_confound_directions(bundle, layer, n_per_class, max_chars=400):
-    """Difference-of-means directions at `layer` for each confound dataset that loads."""
+def fit_confound_directions(bundle, layer, n_per_class, max_chars=400, return_acts=False):
+    """Difference-of-means directions at `layer` for each confound dataset that loads.
+
+    With return_acts=True it also returns {name: (positive_acts, negative_acts)}, the activations the directions
+    were fit on."""
     import numpy as np
     from datasets import load_dataset
 
@@ -193,22 +196,25 @@ def fit_confound_directions(bundle, layer, n_per_class, max_chars=400):
         "toxicity": lambda: (lambda d: (d["text"], [1 - int(y) for y in d["label"]]))(
             load_dataset("SetFit/toxic_conversations", split="train")),  # label 1 = toxic, so flip: toxic = "negative"
     }
-    found = {}
+    found, kept = {}, {}
     for name, load in loaders.items():
         try:
             texts, labels = load()
             pos, neg = sample(list(texts), list(labels))
             if min(len(pos), len(neg)) < 200:
                 raise ValueError(f"only {len(pos)}/{len(neg)} examples")
-            means = []
+            means, group_acts = [], []
             for group in (pos, neg):
                 acts = hs.last_acts(bundle, group, SENT_TEMPLATE, 128, 16, [layer])[:, 0]
                 means.append(acts.mean(0))
+                group_acts.append(acts)
             found[name] = hs.unit(means[0] - means[1])
+            if return_acts:
+                kept[name] = tuple(group_acts)
             print(f"  confound '{name}': fit on {len(pos)}+{len(neg)} examples", flush=True)
         except Exception as exc:
             print(f"  confound '{name}' SKIPPED: {type(exc).__name__}: {str(exc)[:120]}", flush=True)
-    return found
+    return (found, kept) if return_acts else found
 
 
 @app.function(

@@ -155,25 +155,40 @@ PAIRS = [
 # --------------------------------------------------------------------------------------
 @contextmanager
 def multi_edit(model, edits):
-    """edits: list of (layer, unit_direction, remove, scale). Applied at every token position."""
+    """edits: list of (layer, unit_direction, remove, scale[, read[, center]]). Applied at every token position.
+
+    remove=True without `read` is the ordinary projection h <- h - (h.v) v.
+    With a `read` vector r it is an oblique removal: h <- h - (h.r)/(r.v) v. Afterwards r.h = 0, and only the
+    v component of h has changed. With r = v (or read=None) this is the same as the ordinary projection.
+    With `center` c, the readout is set to c instead of 0: h <- h - (h.r - c)/(r.v) v. Using the readout's average
+    value for c gives a mean-ablation: it removes differences between inputs without pushing them all to zero.
+    """
     import torch
     from mech_interp.interventions import _get_transformer_layers
 
     blocks = _get_transformer_layers(model)
     by_layer: dict[int, list] = {}
-    for layer, direction, remove, scale in edits:
-        by_layer.setdefault(layer, []).append(
-            (torch.as_tensor(direction, dtype=torch.float32), bool(remove), float(scale))
-        )
+    for item in edits:
+        layer, direction, remove, scale = item[:4]
+        vec = torch.as_tensor(direction, dtype=torch.float32)
+        read, denom, center = None, 1.0, 0.0
+        if len(item) > 4 and item[4] is not None:
+            raw = torch.as_tensor(item[4], dtype=torch.float32)
+            denom = float(raw @ vec)
+            read = raw / denom
+        if len(item) > 5 and item[5]:
+            center = float(item[5]) / denom
+        by_layer.setdefault(layer, []).append((vec, bool(remove), float(scale), read, center))
 
     def make_hook(items):
         def hook(_module, _inputs, output):
             hidden = output[0] if isinstance(output, tuple) else output
             h = hidden.float()
-            for vec, remove, scale in items:
+            for vec, remove, scale, read, center in items:
                 vec = vec.to(h.device)
                 if remove:
-                    h = h - (h @ vec).unsqueeze(-1) * vec
+                    r = vec if read is None else read.to(h.device)
+                    h = h - ((h @ r) - center).unsqueeze(-1) * vec
                 if scale != 0.0:
                     h = h + scale * vec
             h = h.to(hidden.dtype)
