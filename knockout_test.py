@@ -175,7 +175,7 @@ def _job(quick, run_name, first_layer):
 
 @app.function(gpu="A10G", image=image, timeout=60 * 60,
               volumes={hs.HF_CACHE_DIR: hs.hf_cache_volume, hs.RUNS_DIR: hs.runs_volume},
-              secrets=[modal.Secret.from_name("huggingface")])
+              secrets=[modal.Secret.from_name("huggingface-secret")])
 def run_remote(quick: bool, run_name: str, first_layer: int) -> dict:
     return _job(quick, run_name, first_layer)
 

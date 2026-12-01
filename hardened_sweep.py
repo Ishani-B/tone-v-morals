@@ -359,7 +359,7 @@ def unit(v):
     gpu="A10G",
     timeout=2 * 60 * 60,
     volumes={HF_CACHE_DIR: hf_cache_volume, RUNS_DIR: runs_volume},
-    secrets=[modal.Secret.from_name("huggingface")],
+    secrets=[modal.Secret.from_name("huggingface-secret")],
 )
 def fit_directions(fit_limit: int | None) -> dict:
     import numpy as np
@@ -421,7 +421,7 @@ def fit_directions(fit_limit: int | None) -> dict:
     gpu="A10G",
     timeout=4 * 60 * 60,
     volumes={HF_CACHE_DIR: hf_cache_volume, RUNS_DIR: runs_volume},
-    secrets=[modal.Secret.from_name("huggingface")],
+    secrets=[modal.Secret.from_name("huggingface-secret")],
 )
 def run_layer(layer: int, fitted: dict, n_random: int, n_pca: int, scales: list[float], n_text: int,
               full: bool, n_probe_train: int, max_eval: int | None) -> dict:

@@ -40,7 +40,7 @@ app = modal.App(APP_NAME)
         HF_CACHE_DIR: hf_cache_volume,
         RUNS_DIR: runs_volume,
     },
-    secrets=[modal.Secret.from_name("huggingface")],
+    secrets=[modal.Secret.from_name("huggingface-secret")],
 )
 def run_remote(
     mode: str,

@@ -28,7 +28,7 @@ MODULES = {"swap": "swap_test", "tone": "tone_test"}
 
 @app.function(image=image, gpu="A10G", timeout=60 * 60,
               volumes={hs.HF_CACHE_DIR: hs.hf_cache_volume, hs.RUNS_DIR: hs.runs_volume},
-              secrets=[modal.Secret.from_name("huggingface")])
+              secrets=[modal.Secret.from_name("huggingface-secret")])
 def run_remote(run_name: str, quick: bool, n_per_class: int, test: str = "swap", model: str = "") -> dict:
     import importlib
 
@@ -59,7 +59,7 @@ def main(quick: bool = False, n_per_class: int = 1000, test: str = "swap", model
 
 @app.function(image=image, gpu="A10G", timeout=20 * 60,
               volumes={hs.HF_CACHE_DIR: hs.hf_cache_volume, hs.RUNS_DIR: hs.runs_volume},
-              secrets=[modal.Secret.from_name("huggingface")])
+              secrets=[modal.Secret.from_name("huggingface-secret")])
 def sst2_backfill_remote(run_name: str, model_id: str) -> dict:
     """SST-2 magnitude for a tone run made before that measure existed, from the run's own saved directions."""
     import numpy as np

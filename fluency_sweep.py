@@ -165,7 +165,7 @@ def load_plain_text(n_text):
     gpu="A10G",
     timeout=3 * 60 * 60,
     volumes={HF_CACHE_DIR: hf_cache_volume, RUNS_DIR: runs_volume},
-    secrets=[modal.Secret.from_name("huggingface")],
+    secrets=[modal.Secret.from_name("huggingface-secret")],
 )
 def run_sweep(
     ethics_run: str,

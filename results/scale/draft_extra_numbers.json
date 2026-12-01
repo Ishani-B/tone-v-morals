@@ -1,0 +1,17 @@
+{
+ "ethics_agrees_n": 1224,
+ "ethics_clashes_n": 885,
+ "ethics_total_n": 2109,
+ "yes_plus_no_mass": {
+  "Llama-3.2-1B-Instruct": {
+   "acc": 0.9997669268340105,
+   "wrong": 0.999776934140067
+  },
+  "Llama-3.2-3B-Instruct": {
+   "acc": 0.9882663151067521,
+   "wrong": 0.9847911583043994
+  }
+ },
+ "direction_fit_n": 2000,
+ "llama_pinned_date": "26 Jul 2024"
+}

@@ -132,7 +132,7 @@ def sent_matched_direction(acts, positive, s, n_bins=10):
     gpu="A10G",
     timeout=5 * 60 * 60,
     volumes={hs.HF_CACHE_DIR: hs.hf_cache_volume, hs.RUNS_DIR: hs.runs_volume},
-    secrets=[modal.Secret.from_name("huggingface")],
+    secrets=[modal.Secret.from_name("huggingface-secret")],
 )
 def run_layer(model_id: str, layer: int, n_random: int, scale_fracs: list[float], n_text: int,
               n_confound: int, max_eval: int | None) -> dict:

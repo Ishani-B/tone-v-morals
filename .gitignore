@@ -15,3 +15,11 @@ tmp/
 *.bbl
 *.blg
 /main.pdf
+
+# secrets and model weights
+.env
+.env.*
+.modal.toml
+*.safetensors
+*.gguf
+*.pt

@@ -146,7 +146,7 @@ def _job(model_id, quick, run_name):
 
 
 _COMMON = dict(image=image, timeout=60 * 60, volumes={hs.HF_CACHE_DIR: hs.hf_cache_volume, hs.RUNS_DIR: hs.runs_volume},
-               secrets=[modal.Secret.from_name("huggingface")])
+               secrets=[modal.Secret.from_name("huggingface-secret")])
 
 
 @app.function(gpu="A10G", **_COMMON)
