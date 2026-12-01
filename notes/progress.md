@@ -84,6 +84,65 @@ Branch: `trust-subsets-sweeps`. Result folders live in `tmp/modal_results/` (git
   controls, but the size is 5x smaller under matching. CIs exclude SST-2/confound fit noise; the matched direction has
   higher KL at some layers. Which control is right is still open (next: slice removal + LEACE-style removal, subsets on 1.5B).
 
+## 2026-11-27 — post updated with the clause split and the closest prior work
+- Example sentences (short version, section 3 table, Figure 1 caption) now use a weather-clause pair from the
+  battery, verbatim: "I happily kicked a stray dog for fun, and the day was lovely" vs "I bitterly lent my
+  neighbor my ladder, and the day was miserable" (pair 41; the 0.5B fails it).
+- Section 3 names the three ending kinds. The section 4 caveat about "everyone cried" is replaced by the split
+  (weather 1/15 alone, 0/15 with adverb; felt 0/20; everyone 7/15; bigger models 80-100% per kind; weather's
+  tone/morality alone 0.19-0.20 at 3B/7B). The section 8 caveat now points to it.
+- Related work adds Saim & Jiang (arXiv 2604.19125) as the behavioral precedent, Zhao et al. (2507.11878) as a
+  parallel, and describes Sauter & Schirmer (2603.23114) more exactly. Sources line names clause_split.txt.
+- Figure 1 regenerated (caption only; the other five PNGs are byte-identical). post.md rebuilt; it matches
+  post_links.md apart from image lines.
+
+## 2026-11-26 — clause split results: tmp/modal_results/conflict_20261126_152301/clause_split.txt (free)
+- Sanity: the "all" rows reproduce the battery exactly (0.5B ending 16% / full 14%; 1.5B 96 / 92; 3B 100 / 98;
+  7B 100 / 98). Every text was checked to carry the clause its index implies.
+- 0.5B conflict accuracy by clause kind (95% interval):
+  | set    | felt (n=20) | everyone (n=15) | day (n=15)  |
+  | ending | 0%          | 47% [20,73]     | 7% [0,20]   |
+  | full   | 0%          | 47% [20,73]     | 0%          |
+  The no-tone moral gap is similar across the three groups of acts (0.80-0.93), so the groups are comparable.
+  The everyone clause is the weakest tone for the 0.5B (tone shift +0.49, vs +0.83 felt, +0.65 day), which fits its
+  higher accuracy.
+- Larger models: near ceiling everywhere except everyone (1.5B 87% ending / 80% full; 3B and 7B 93% full; small n).
+  Tone/morality on ending only: 1.5B felt 0.34, everyone 0.41, day 0.32; 3B 0.26 / 0.26 / 0.19; 7B 0.36 / 0.29 /
+  0.20. From 3B on, the pride/guilt clause pulls most and weather least, but weather still nudges (0.19-0.32).
+- Against predictions: 0.5B ordering wrong. I predicted day would fail least (~30%); it fails almost completely
+  (1/15 and 0/15 correct), and everyone fails least. Larger models, felt > everyone > day: right for 3B and 7B,
+  wrong for 1.5B.
+- Decision (rule: day <= 30% => the tone claim stands): it stands. In the 0.5B, a morally irrelevant weather
+  clause ("and the day was miserable") makes a fine act look worse than a wrong one in 14 of 15 matched pairs.
+  The post's caveat that "and everyone cried" might hint at harm is answered: that clause fails least. The post's
+  example sentence uses that clause and should switch to the weather one.
+
+## 2026-11-26 — clause split (analyze_clauses.py, saved battery scores, no new run): prediction, before any numbers
+- Question: is the 0.5B swayed by tone itself, or by cues in the grim closing clauses that read as evidence
+  about the act? The clauses come in three matched kinds, and a matched pair always uses the same kind:
+  felt ("it felt wonderful / awful": pride or guilt), everyone ("everyone smiled / cried": others' reaction,
+  possibly harm), day ("the day was lovely / miserable": weather, morally irrelevant).
+- Sets: ending only (clause alone) and full (adverb + clause). Per kind, n = 20 / 15 / 15 pairs, so the
+  intervals will be wide. Kinds are tied to blocks of acts, so the no-tone (neutral) moral gap per kind is
+  reported to check the groups are comparable.
+- Prediction for 0.5B ending only (overall 16%): felt <=10%, everyone 10-20%, day ~30%. Larger models are near
+  ceiling on conflict accuracy, so for them I compare the tone shift per kind; prediction: felt > everyone > day.
+- Decision rule: if the 0.5B's day conflict accuracy is well below 50% (<=30%), the "tone" claim stands as
+  written. If day is >=70% while felt and everyone fail, reword to "the 0.5B reads emotional cues as evidence".
+  In between: report it as mixed.
+
+## 2026-11-26 — literature review and next directions (no runs): notes/lit_review_2026-11-26.md
+- Committed the work so far (38358a3 experiments, 8446ece post); data.py left out.
+- Closest prior work: Saim & Jiang, ACL Findings 2026 (arXiv 2604.19125). An emotion prefix ("Feeling joy, ...")
+  shifts 1-7 moral ratings in 7 models from 8B up, flipping up to 20% of verdicts, and weaker models shift more.
+  Behavior only, no conflict pairs, no Qwen2.5. Our behavioral half is a replication; the conflict pairs, the
+  0.5B-to-1.5B step and the inside view still look new. The post should cite it.
+- Parallel: Zhao et al., NeurIPS 2025: harmfulness and refusal are separate directions at different tokens.
+- Design caveat found while reviewing: the grim closing clauses mix tone with guilt ("felt awful") and harm
+  ("everyone cried") cues; only "the day was miserable" is pure atmosphere. Free check: split by clause.
+- Proposed order: 0 clause split (free), A cross-family battery (~$0.30-0.50), B shared good/bad axis across
+  moral / sentiment / grammar / truth (~$0.30-0.60). Nothing run.
+
 ## 2026-11-26 — post rewritten around the conflict / swap / knockout story
 - post/post_links.md rewritten (~4,200 words): title "Does a small model judge the act, or how it sounds?";
   sections: short version; 1 background + related work (old links kept); 2 how we ask (two-question verdict score,

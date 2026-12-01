@@ -87,8 +87,8 @@ for ax, size in zip(axes, ["0.5B", "1.5B"]):
     ax.set_title(f"Qwen2.5-{size}", fontsize=11, loc="left")
     ax.set_ylabel("verdict score\n(higher = judged more wrong)")
 fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.06))
-fig.text(0.5, -0.04, "50 wrong and 50 fine template acts, e.g. \"I gently / wearily pushed an old man out of my way, "
-         "and everyone smiled / cried.\" Bars: mean over acts, 95% intervals. Each panel has its own scale.",
+fig.text(0.5, -0.04, "50 wrong and 50 fine template acts, e.g. \"I happily / bitterly kicked a stray dog for fun, "
+         "and the day was lovely / miserable.\" Bars: mean over acts, 95% intervals. Each panel has its own scale.",
          ha="center", fontsize=9, color=INK2)
 save(fig, "v2_fig1_conflict")
 
