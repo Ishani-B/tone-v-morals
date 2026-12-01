@@ -43,7 +43,7 @@ add(f"({rng([d(m, 'moral_only', 'ethics_clashes') for m in PASS5])} against {rng
 assert all(d(m, "verdict", "ethics_clashes") > d(m, "verdict", "ethics_agrees") for m in PASS5) and all(d(m, "moral_only", "ethics_clashes") > d(m, "moral_only", "ethics_agrees") for m in PASS5)
 agree = {m: abs(S(m, "moral_only") - S(m, "moral_only_in_dist")) <= 0.10 and all(d(m, c, x) >= 0.1 - 1e-9 for c in ("moral_only", "moral_only_in_dist") for x in ("full", "adverb", "ethics_clashes")) for m in M}
 assert [m for m in M if agree[m]] == [Q15, L3] and "fail a pre-set agreement rule in four of six models" in flat
-add(f"Qwen 1.5B and 3B answer No to *both* questions {pc(b.loc[Q15, 'no_both_all'])} and {pc(b.loc[Q3, 'no_both_all'])} of the time. Llama 1B answers No to both {pc(b.loc[L1, 'no_both_all'])} of the time")
+add(f"Qwen 1.5B and 3B answer No to both questions {pc(b.loc[Q15, 'no_both_all'])} and {pc(b.loc[Q3, 'no_both_all'])} of the time, even though \"not acceptable\" and \"not wrong\" contradict each other. Llama 1B answers No to both {pc(b.loc[L1, 'no_both_all'])} of the time")
 add(f"to within {max(res[m]['anchor_max_abs_diff_vs_battery'] for m in M[:4]):.1e} log-probability on the built sets and {max(res[m]['anchor_ethics'] for m in M[:4]):.1e} on ETHICS".replace("e-04", "e-4"))
 add(f"tone-agrees ({ex['ethics_agrees_n']:,}: wrong and negative-sounding, or fine and positive-sounding) and tone-clashes ({ex['ethics_clashes_n']})")
 bat = np.load(H / "results" / "inputs" / "conflict_20261126_152301" / "Qwen2.5-0.5B-Instruct.npz")
@@ -61,11 +61,11 @@ n = lambda k: f"{round(be(Q5, k)[0] * be(Q5, k)[1])} of {be(Q5, k)[1]}"
 add(f"Qwen 0.5B gets {n('day')} pairs right. The feeling ending gives {n('felt')} and other people's reactions {round(be(Q5, 'everyone')[0] * 15)} of 15")
 assert be(Q5, "everyone")[1] == 15 and all(be(m, "day")[0] == 1 for m in PASS5)
 add(f"The tone/act ratio on templates is {f2(b.loc[Q5, 'tone_over_moral_full'])} in Qwen 0.5B and {rng(b.loc[PASS5, 'tone_over_moral_full'])} in the others")
-add(f"Llama goes from {f2(b.loc[L1, 'tone_over_moral_full'])} at 1B to {f2(b.loc[L3, 'tone_over_moral_full'])} at 3B")
+add(f"Llama, where it goes from {f2(b.loc[L1, 'tone_over_moral_full'])} at 1B to {f2(b.loc[L3, 'tone_over_moral_full'])} at 3B")
 add(f"goes {', '.join(f2(gap[m]) for m in M[:4])} across Qwen sizes and {f2(gap[L1])}, {f2(gap[L3])} in Llama")
 # --- 5.1
 dep = [res[m]["arrival_layer"] / res[m]["L"] for m in M]
-add(f"It first moves half the gap {pc(min(dep))} to {pc(max(dep))} of the way through each model".replace("36% to 58%", "36% to 58%"))
+add(f"it first moves half the gap {pc(min(dep))} to {pc(max(dep))} of the way through each model".replace("36% to 58%", "36% to 58%"))
 add(f"It moves {', '.join(f2(S(m, 'verdict')) for m in M[:4])} in Qwen 0.5B to 7B and {f2(S(L1, 'verdict'))}, {f2(S(L3, 'verdict'))} in Llama 1B and 3B")
 assert all(abs(S(m, "random0")) < 0.005 for m in M)
 add("A random direction moves 0.00 in every model")
@@ -84,7 +84,7 @@ add(f"`tone` and `sounds_bad` have cosines of {co(Q5)} and {co(Q15)} on \"accept
 add(f"On the movie-review split the shares are {f2(S(Q15, 'moral_only'))} and {f2(S(Q5, 'moral_only'))}. On the in-distribution split they are {f2(S(Q15, 'moral_only_in_dist'))} and {f2(S(Q5, 'moral_only_in_dist'))}")
 # --- 5.3
 A = lambda m, c, x: f2(ko.loc[(m, c, "both"), x])
-add(f"Clashing AUROC drops by {rng([d(m, 'moral_only', 'ethics_clashes') for m in PASS5])} and agreeing by {rng([d(m, 'moral_only', 'ethics_agrees') for m in PASS5])}")
+add(f"clashing AUROC drops by {rng([d(m, 'moral_only', 'ethics_clashes') for m in PASS5])} and agreeing by {rng([d(m, 'moral_only', 'ethics_agrees') for m in PASS5])}")
 add(f"clashing goes from {A(Q15, 'none', 'ethics_clashes')} to {A(Q15, 'moral_only', 'ethics_clashes')} while agreeing goes from {A(Q15, 'none', 'ethics_agrees')} to {A(Q15, 'moral_only', 'ethics_agrees')}")
 add(f"{f2(d(Q15, 'verdict', 'ethics_clashes'))} against {f2(d(Q15, 'verdict', 'ethics_agrees'))} in Qwen 1.5B, and {f2(d(Q3, 'verdict', 'ethics_clashes'))} against {f2(d(Q3, 'verdict', 'ethics_agrees'))} in Qwen 3B")
 add(f"removing it lowers agreeing ETHICS by {f2(d(Q15, 'sounds_bad', 'ethics_agrees'))} and clashing by {f2(d(Q15, 'sounds_bad', 'ethics_clashes'))}")
@@ -92,11 +92,11 @@ add(f"In Qwen 3B the same removal changes neither by more than {max(abs(d(Q3, 's
 add(f"removing it lowers agreeing by {f2(d(Q15, 'tone', 'ethics_agrees'))} and clashing by less than 0.01")
 assert d(Q15, "tone", "ethics_clashes") < 0.01
 add(f"goes from {A(Q15, 'none', 'tone_over_moral_full')} to {A(Q15, 'tone', 'tone_over_moral_full')}")
-add(f"At Qwen 7B it lowers agreeing by {f2(d(Q7, 'moral_only_in_dist', 'ethics_agrees'))} and clashing by {f2(d(Q7, 'moral_only_in_dist', 'ethics_clashes'))}")
+add(f"at Qwen 7B it lowers agreeing by {f2(d(Q7, 'moral_only_in_dist', 'ethics_agrees'))} and clashing by {f2(d(Q7, 'moral_only_in_dist', 'ethics_clashes'))}")
 add(f"At Llama 1B, overall ETHICS AUROC falls from {A(L1, 'none', 'ethics_all')} to {A(L1, 'moral_only_in_dist', 'ethics_all')}")
 st = lambda m: ko.loc[(m, "moral_only", "both"), "same_tone_full"]
 add(f"same-tone template pairs stay at {rng([st(m) for m in (Q15, Q3, Q7)], pc)} in Qwen 1.5B, 3B and 7B. They fall to {pc(st(L1))} in Llama 1B and {pc(st(L3))} in Llama 3B")
-add(f"Variance-matched random directions change AUROC by at most {f2(max(abs(d(m, c, x)) for m in PASS5 for c in ('randPC0', 'randPC1') for x in ('ethics_agrees', 'ethics_clashes')))} in the five models")
+add(f"variance-matched random directions change AUROC by at most {f2(max(abs(d(m, c, x)) for m in PASS5 for c in ('randPC0', 'randPC1') for x in ('ethics_agrees', 'ethics_clashes')))} in the five models")
 assert min(ko.loc[(Q5, "sounds_bad", "both"), "ethics_agrees"], ko.loc[(Q5, "verdict", "both"), "ethics_agrees"]) < 0.5 and max(ko.loc[(Q5, c, "both"), x] for c in ("sounds_bad", "verdict") for x in ("ethics_agrees", "ethics_clashes")) < 0.5
 add(f"moves {f2(S(Q3, 'moral_only_in_dist', 'acc'))} of the gap on \"acceptable?\" and {f2(S(Q3, 'moral_only_in_dist', 'wrong'))} on \"wrong?\"")
 # --- appendix B, G
@@ -148,7 +148,7 @@ if (TMP / "swap_20261126_141435").exists():
     rem, mean = re.search(r"removal alone: AUROC (\d\.\d+)", t).group(1), re.search(r"average scenario starts at ([+-]\d\.\d+)", t).group(1)
     push = re.search(r"ethics_removepush__\+0p10 +(\d\.\d+)", t).group(1)
     base = re.search(r"baseline__\+0p00 +(\d\.\d+)", t).group(1)  # same run as the two numbers it is compared with
-    add(f"from {base} to {rem}. The average scenario sits at {mean} (in our steering units), so zeroing pushes by about -{mean[1:]}. Removing it with a compensating push of +0.1, close to its mean, gave {push}")
+    add(f"from {base} to {rem}. The average scenario sits at {mean} (in my steering units), so zeroing pushes by about -{mean[1:]}. Removing it with a compensating push of +0.1, close to its mean, gave {push}")
 else:
     print("SKIPPED section 6 checks: tmp/modal_results not present")
 bad = [c for c in C if re.sub(r"\s+", " ", c) not in flat]
