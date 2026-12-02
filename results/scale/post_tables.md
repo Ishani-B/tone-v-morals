@@ -11,7 +11,7 @@
 
 ### agreement
 
-| model | verdict share | sounds_bad share | moral-only share (movie reviews) | tone share | moral-only share (in-distribution) | moral-only difference | both removals meet the drop criteria | agree |
+| model | verdict share | sounds_bad share | residual share (movie reviews) | tone share | residual share (in-distribution) | residual difference | both removals meet the drop criteria | agree |
 |---|---|---|---|---|---|---|---|---|
 | Qwen 0.5B | 0.92 | 1.01 | -0.07 | 0.77 | 0.14 | 0.219 | no | no |
 | Qwen 1.5B | 0.80 | 0.49 | 0.32 | 0.64 | 0.22 | 0.095 | yes | **yes** |
@@ -22,7 +22,7 @@
 
 ### knockout
 
-| model | no edit (AUROC) | moral-only | sounds_bad | whole verdict | random |
+| model | no edit (AUROC) | residual | sounds_bad | whole verdict | random |
 |---|---|---|---|---|---|
 | Qwen 0.5B | 0.92 / 0.68 | 0.00 / -0.02 | -0.72 / -0.30 | -0.48 / -0.33 | -0.05 / -0.02 |
 | Qwen 1.5B | 0.96 / 0.83 | -0.02 / -0.19 | -0.16 / -0.10 | -0.30 / -0.47 | 0.00 / -0.03 |
@@ -36,6 +36,6 @@
 | removed | ending, "acceptable?" | ending, "wrong?" | ending, averaged | adverb, "acceptable?" | adverb, "wrong?" | adverb, averaged |
 |---|---|---|---|---|---|---|
 | nothing | 92% | 96% | 96% | 96% | 68% | 98% |
-| moral-only | 42% | 96% | 96% | 70% | 70% | 78% |
+| residual | 42% | 96% | 96% | 70% | 70% | 78% |
 | verdict | 40% | 86% | 88% | 44% | 44% | 52% |
 | random direction | 92% | 96% | 96% | 96% | 68% | 98% |

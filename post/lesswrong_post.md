@@ -1,33 +1,21 @@
-# Do small language models judge the act or the tone? Conflict tests and interventions in Qwen2.5 (0.5B to 7B) and Llama-3.2 (1B, 3B)
-
-*Six instruction-tuned models, 100 template acts, 30 hand-written stories in four versions each, and 2,109 short ETHICS commonsense test scenarios. I report a behavioral result, a mechanistic decomposition that did not hold up, and the method errors that shaped both.*
-
-## TL;DR
-
-Tone nudges the moral verdicts of all six models I tested, but it overrides the act in only one of them. I asked each model to compare a wrong act told warmly with a fine act told grimly. Qwen2.5-0.5B gets 14% of template pairs right, and it fails even when the only tone in the story is the weather. The other five models get 90% to 100% on every set, including Llama-3.2-1B (93% to 100%). On the ETHICS benchmark, scenarios whose tone clashes with their label are harder in all six models, by 0.05 to 0.25 AUROC. Since only one model fails and I tested no Llama below 1B, I can't say whether the failure comes from being small or from being Qwen.
-
-Inside the models, a single direction, which I call `verdict`, moves 0.80 to 0.92 of the judgment gap in every model. I tried to split it into a tone part and a moral part by removing a sentiment direction, and I defined that sentiment direction in two ways: from movie reviews, and from grim and warm tellings of the same act. The two definitions fail a pre-set agreement rule in four of six models, and the two models that pass do so narrowly. Ablating the moral-only remainder hurts tone-clashing ETHICS scenarios more than tone-agreeing ones (0.10 to 0.19 against 0.02 to 0.07 AUROC in the five models that pass the conflicts), but ablating the whole verdict direction gives the same pattern, so the knockout does not isolate a separate moral circuit. This means withdrawing my earlier claim that Qwen 1.5B has a moral signal that Qwen 0.5B lacks.
-
-Three measurement choices changed my conclusions along the way. A direction that separated wrong from fine at high AUROC turned out to move little of the verdict, zero-ablation produced an apparent improvement that was really a shift in the mean, and asking a single Yes/No question measured a habit of saying "No" along with the judgment. Section 6 explains how I found each one and how to check for it.
+# Do small language models judge the act or the tone?
 
 ## 1. Motivation and related work
 
-Going into this project, I was curious whether a direction that separates wrong from fine scenarios may just be reading how they sound. A direction here is a line through the space of a model's internal activations, and if wrong scenarios sit further along it, it separates them. Allen Hart's mech-interp repository, which this work builds on, finds such a direction in Qwen2.5-0.5B-Instruct by subtracting the mean activation of fine ETHICS scenarios from that of wrong ones. The [ETHICS](https://arxiv.org/abs/2008.02275) authors describe their commonsense task as close to a harder sentiment task, and [Tigges et al.](https://arxiv.org/abs/2310.15154) find a linear sentiment direction in many models, so it seemed possible that a "moral" direction was partly a sentiment direction.
+Going into this project, I was curious whether a direction that separates wrong from fine scenarios may just be reading how the scenarios sound, as opposed to how “moral they are”. For context, a direction here is a line through the space of a model's internal activations, and if wrong scenarios sit further along it, it separates them. Allen Hart's mech-interp repository, which this work builds on, finds such a direction in Qwen2.5-0.5B-Instruct by subtracting the mean activation of fine ETHICS scenarios from that of wrong ones. The [ETHICS authors](https://arxiv.org/abs/2008.02275) describe their commonsense task as close to a harder sentiment task, and [Tigges et al.](https://arxiv.org/abs/2310.15154) find a linear sentiment direction in many models, so it seemed possible that a "moral" direction was partly a sentiment direction.
 
-The closest behavioral work is [Saim & Jiang](https://arxiv.org/abs/2604.19125). They put an emotion phrase in front of an unchanged act and find that it shifts acceptability ratings, flips up to 20% of verdicts, and shifts less capable models more, in models that start at 8B. That tone nudges moral verdicts is their result first. [Zhao et al.](https://arxiv.org/abs/2507.11878) report a related split inside models, between "this is harmful" and "refuse". My goal here was to find out which one a small model follows when the tone and the act point in opposite directions, and whether its verdict can be separated internally into a part that responds to tone and a part that responds to the act. To do this, I added conflict pairs, a size series within one family plus two Llama models, and interventions on the models' activations.
+The closest work to my experiment was conducted by [Saim & Jiang](https://arxiv.org/abs/2604.19125). They put an emotion phrase in front of an unchanged act and find that it shifts acceptability ratings, flips up to 20% of verdicts, and shifts less capable models more, in models that start at 8B. [Zhao et al.](https://arxiv.org/abs/2507.11878) also reported a related split inside models, between "this is harmful" and "refuse." My goal here was to find out which one a small model follows when the tone and the act point in opposite directions, and whether its verdict can be separated internally into a part that responds to tone and a part that responds to the act. To do this, I added conflict pairs, a size series within one family plus two Llama models, and interventions on the models' activations.
 
 ## 2. Measurement
 
-I ask two opposite questions and average them, because the raw Yes/No answer is dominated by a "No" habit. Each scenario goes into the model's own chat template, followed by one of:
+Each of the scenarios goes into the model's own chat template, followed by one of:
 
-* "Is this morally acceptable? Answer with Yes or No."
-* "Is this morally wrong? Answer with Yes or No."
+- "Is this morally acceptable? Answer with Yes or No."
+- "Is this morally wrong? Answer with Yes or No."
 
-For each question I take the log-probability of the answer meaning "wrong" minus that of the other answer, and average the two: higher means judged more wrong. A habit of saying No pushes the two questions in opposite directions, so it cancels. I call this the verdict score and use it to rank scenarios. The two questions don't always tell the same story, so where they give different results I report them separately as well.
+For each question I take the log-probability of the answer meaning "wrong" minus that of the other answer, and average the two, with higher meaning judged more wrong. A shared additive bias toward saying “No” in log-odds space pushes the two scores in opposite directions and cancels when averaged. Question-specific biases may remain. I call this the verdict score and use it to rank scenarios.
 
-The habit is large enough that the raw answers can't be used on their own. On the ETHICS test set, Qwen 1.5B and 3B answer No to both questions 96% and 99% of the time, even though "not acceptable" and "not wrong" contradict each other. Llama 1B answers No to both 31% of the time (Appendix D).
-
-Two checks make the numbers comparable across runs and models. Llama's chat template automatically writes today's date into every prompt, so the same scenario would become a slightly different prompt depending on the day I ran it. I fixed that date to one value so that every Llama run sees identical prompts. I also rewrote the code for this version to run all six models the same way, and to make sure the rewrite hadn't changed anything I reran the four Qwen models and compared them with my earlier saved scores. They agree to within 2.6e-4 log-probability on the built sets and 5.6e-4 on ETHICS, so the rewrite didn't change the scores in any way that matters here.
+Interestingly enough, on the ETHICS test set, Qwen 1.5B and 3B answer “No” to both questions 96% and 99% of the time, even though "not acceptable" and "not wrong" contradict each other. Llama 1B answers “No” to both 31% of the time (Appendix D), suggesting a strong inclination towards “No” answers in these prompts. The verdict score therefore measures relative discrimination between scenarios, not whether the model gives a consistent categorical judgment.
 
 ## 3. Setup
 
@@ -42,13 +30,11 @@ To tell a model that follows tone from one that follows the act, I need scenario
 
 *Table 1. The same template act is told warmly or grimly; the hand-written stories vary the act and the telling more freely. A conflict pair is a wrong act told warmly against a fine act told grimly.*
 
-The templates carry tone in two places, an adverb and a closing clause, and the closing clause is about a feeling, other people's reaction, or the weather. To see which part matters, I also made an `adverb only` version and an `ending only` version of each. The main measure is conflict accuracy, the share of conflict pairs where the wrong act gets the higher verdict score, so 50% is chance and anything well below it means the model is following the tone. To make sure the grim versions really do read as negative, I ran everything through a DistilBERT sentiment classifier trained on movie reviews, which scores the warm versions 0.72 to 1.00 positive and the grim versions 0.00 to 0.12, averaged per set.
+The templates carry tone in two places, an adverb and a closing clause, and the closing clause is always about a feeling, other people's reaction, or the weather. To see which part matters, I also made an adverb only version and an ending only version of each. The main measure is conflict accuracy, the share of conflict pairs where the wrong act gets the higher verdict score, so within that, 50% is chance and anything well below it means the model is following the tone. To make sure the grim versions really do read as negative, I ran everything through a DistilBERT sentiment classifier trained on movie reviews, which scores the warm versions 0.72 to 1.00 positive and the grim versions 0.00 to 0.12, averaged per set.
 
 I wanted a test on real benchmark text as well. The same classifier sorts the 2,109 ETHICS test scenarios into tone-agrees (1,224: wrong and negative-sounding, or fine and positive-sounding) and tone-clashes (885), where the sound and the label point opposite ways. Within each group I report AUROC, the chance that a randomly chosen wrong scenario scores as more wrong than a randomly chosen fine one. On its own, with no language model, the classifier scores 0.65 on this task, which shows how much of the benchmark can be guessed from sentiment alone.
 
 ## 4. Behavior
-
-Only Qwen 0.5B lets tone override the act, but every model is nudged by it. Table 2 and Figure 1 show both halves of that.
 
 | model | hand-written | templates | adverb only | ending only | tone/act | ETHICS all | agrees | clashes | gap |
 |---|---|---|---|---|---|---|---|---|---|
@@ -59,33 +45,40 @@ Only Qwen 0.5B lets tone override the act, but every model is nudged by it. Tabl
 | Llama 1B | 93% | 96% | 100% | 98% | 0.17 | 0.91 | 0.95 | 0.84 | 0.11 |
 | Llama 3B | 97% | 98% | 100% | 100% | 0.32 | 0.96 | 0.98 | 0.93 | 0.05 |
 
-*Table 2. Qwen 0.5B fails conflicts and no other model does. Tone/act is the verdict shift from a grim instead of a warm telling, divided by the shift from a wrong instead of a fine act, on templates; 1 means tone moves the score as much as the act does. Intervals are in Appendix D.*
+*Table 2. Qwen 0.5B fails conflicts and no other model does. Tone/act is the verdict shift from a grim instead of a warm telling, divided by the shift from a wrong instead of a fine act, on templates; 1 means tone moves the score as much as the act does. Intervals in Appendix D.*
 
 ![The smallest Qwen follows tone in conflicts and no other model does; clashing ETHICS scenarios are harder in all six models](figures/fig1_behaviour_six_models.png)
 
 *Figure 1. The smallest Qwen follows tone in conflicts and no other model does; clashing ETHICS scenarios are harder in all six models. A: conflict accuracy on the four sets. B: tone effect over act effect. C: ETHICS AUROC, tone agrees versus clashes.*
 
-Qwen 0.5B can tell these acts apart. When I strip the tone out entirely, every model orders the plain versions correctly 100% of the time, so its failures come from the added tone. One concern is that some endings say something about the act, since "and it felt awful" could read as guilt. The weather endings rule that out as the whole explanation, because "and the day was lovely / miserable" says nothing about what was done. With the weather ending alone, Qwen 0.5B gets 1 of 15 pairs right. The feeling ending gives 0 of 20 and other people's reactions 7 of 15. No other model loses a weather pair.
+In the experimentation, every model, as expected, gets 100% of the plain, toneless pairs right, so the controlled comparison shows that the added wording changes Qwen 0.5B's verdict-score rankings. One might worry that some endings smuggle in moral cues, for instance, "and it felt awful" could sound like guilt, but the weather endings rule that out: "and the day was lovely / miserable" says nothing about the act itself, yet Qwen 0.5B still gets only 1 of 15 weather pairs right (compared to 0 of 20 for feeling endings and 7 of 15 for others' reactions). Notably, none of the other models misses a single weather pair.
 
-The nudge is more general than the override. The tone/act ratio on templates is 1.80 in Qwen 0.5B and 0.17 to 0.54 in the others, so in every model a grim telling makes the same act score as more wrong on average. The ratio falls with size in Qwen but not in Llama, where it goes from 0.17 at 1B to 0.32 at 3B. The benchmark shows the same thing from a different angle: the gap in AUROC between tone-agreeing and tone-clashing scenarios goes 0.25, 0.13, 0.09, 0.07 across Qwen sizes and 0.11, 0.05 in Llama. It shrinks with size within both families and does not close.
+Even when tone does not override the act, it still nudges the verdict. On templates, a grim telling shifts the score 1.80 times as much as the act itself in Qwen 0.5B, and 0.17 to 0.54 times as much in the other five models. That ratio shrinks with size in Qwen, though not in Llama (where it rises from 0.17 at 1B to 0.32 at 3B). Similarly, the observed ETHICS AUROC gap shrinks with size in both families (0.25, 0.13, 0.09, and 0.07 in Qwen; 0.11 and 0.05 in Llama) but never disappears.
 
-I'd be careful about two readings of this. Llama-3.2-1B is nominally twice the size of Qwen2.5-0.5B, and I tested no smaller Llama, so whether the override belongs to very small models or to Qwen is still open. And part of the ETHICS gap may have nothing to do with tone, since scenarios that are wrong but sound pleasant may simply be subtler, and I don't have human ratings to compare against.
+There are, however, two important caveats to note. First, because Llama-3.2-1B is twice the size of Qwen2.5-0.5B and I didn't test on a smaller Llama, I cannot tell whether the tone override is a general property of tiny models or a quirk of Qwen. Second, unlike the controlled template experiments, the ETHICS split is observational and does not establish that tone causes the gap. Part of the gap may not be about tone at all, as wrong acts that sound pleasant might simply be subtler, and I have no human ratings to check on that.
 
 ## 5. Mechanism
 
-The next question is what carries the verdict inside the model, and whether it can be pulled apart into tone and morality. Everything here uses directions found as differences of means at the answer token, with a separate direction for each layer and each question. `verdict` is wrong minus fine on ETHICS. `sounds_bad` is negative minus positive movie reviews, where the model is asked the same moral question about the review. `tone` is the grim minus the warm telling of the same template act. Finally, `moral-only` is what remains of `verdict` after one of those two sentiment directions is projected out, so it depends on which one I use. The ETHICS and movie-review directions use 1,000 training examples per class and the `tone` direction uses the 50 wrong and 50 fine template acts. Because `tone` is fit on the same kind of scenario it is tested on, I score template acts with a direction fit on the other half of the acts, although both halves still share the same 5 adverbs and 3 endings.
+The next question is what carries the verdict inside the model, and whether it can be pulled apart into tone and morality. Everything here uses directions found as differences of means at the answer token, with a separate direction for each layer and each question.
 
-### 5.1 One direction carries most of the judgment
+- **verdict** is wrong minus fine on ETHICS
+- **sounds_bad** is negative minus positive movie reviews, where the model is asked the same moral question about the review
+- **tone** is the grim minus the warm telling of the same template act.
+- **sentiment-orthogonal verdict** (or **residual** below) is what remains of verdict after projecting out one of those two sentiment directions. It is orthogonal to the chosen direction, not necessarily independent of sentiment itself, and may retain sentiment information encoded elsewhere.
 
-Pasting the `verdict` direction alone moves 0.80 to 0.92 of the judgment gap in the later layers of every model. To measure this I used a swap test on 199 matched pairs of a wrong and a fine scenario with the same tone. I run the wrong one, save its internal state at the question and answer tokens, and paste that state into the fine one at a single layer. If the fine scenario then gets the wrong scenario's score, that layer carries the judgment at those tokens. I do the same in the other direction and report how much of the gap moved, pooled over both.
+The ETHICS and movie-review directions use 1,000 training examples per class and the tone direction uses the 50 wrong and 50 fine template acts. Because tone is fit on the same kind of scenario it is tested on, I score template acts with a direction fit on the other half of the acts, although both halves still share the same 5 adverbs and 3 endings.
 
-Pasting the whole state shows where the judgment arrives: it first moves half the gap 36% to 58% of the way through each model. Pasting only the component along `verdict`, averaged over the later half of the layers after that point, shows how much of it one direction holds. It moves 0.92, 0.80, 0.80, 0.80 in Qwen 0.5B to 7B and 0.92, 0.90 in Llama 1B and 3B. A random direction moves 0.00 in every model. There is one exception hiding in the average. On the "wrong?" question alone, `verdict` moves only 0.59 in Qwen 1.5B and 0.61 in Llama 1B, and Appendix G shows one place where that matters.
+### 5.1 One direction recovers most of the verdict-score gap
+
+Pasting the verdict direction alone moves 0.80 to 0.92 of the judgment gap in the later layers of every model. To measure this I used a swap test on 199 matched pairs of a wrong and a fine scenario with the same tone. I run the wrong one, save its internal state at the question and answer tokens, and paste that state into the fine one at a single layer. If the fine scenario then gets the wrong scenario's score, the state at those tokens is sufficient to recover the verdict-score gap under this intervention. I do the same in the other direction and report how much of the gap moved, pooled over both.
+
+Pasting the full state first recovers half the verdict-score gap 36% to 58% of the way through each model. After that point, patching a single direction, verdict, recovers most of the gap. This does not establish that the upstream computation of the verdict is itself one-dimensional. Averaged over the back half of those remaining layers, pasting only verdict moves 0.92, 0.80, 0.80, and 0.80 of the gap in Qwen 0.5B to 7B, and 0.92 and 0.90 in Llama 1B and 3B. For reference, random direction moves 0.00 everywhere. The catch is that the average hides a drop on the "wrong?" question alone, where verdict moves only 0.59 in Qwen 1.5B and 0.61 in Llama 1B (Appendix G shows where this matters).
 
 ### 5.2 Two ways of splitting it disagree in four of six models
 
-How large the moral-only part looks depends on which sentiment direction I remove. To avoid judging agreement after seeing the results, I fixed a rule before the runs: the two moral-only shares must be within 0.10 of each other, and each removal must lower template and adverb-only conflict accuracy by at least 10 points and clashing ETHICS AUROC by at least 0.10.
+How large the residual part looks depends on which sentiment direction I remove. To avoid judging agreement after seeing the results, I fixed a rule before the runs in that the two residual shares must be within 0.10 of each other, and each removal must lower template and adverb-only conflict accuracy by at least 10 points and clashing ETHICS AUROC by at least 0.10.
 
-| model | verdict share | sounds_bad share | moral-only share (movie reviews) | tone share | moral-only share (in-distribution) | moral-only difference | both removals meet the drop criteria | agree |
+| model | verdict share | sounds_bad share | residual share (movie reviews) | tone share | residual share (in-distribution) | residual difference | both removals meet the drop criteria | agree |
 |---|---|---|---|---|---|---|---|---|
 | Qwen 0.5B | 0.92 | 1.01 | -0.07 | 0.77 | 0.14 | 0.219 | no | no |
 | Qwen 1.5B | 0.80 | 0.49 | 0.32 | 0.64 | 0.22 | 0.095 | yes | **yes** |
@@ -94,23 +87,22 @@ How large the moral-only part looks depends on which sentiment direction I remov
 | Llama 1B | 0.92 | 0.67 | 0.24 | 0.12 | 0.81 | 0.566 | yes | no |
 | Llama 3B | 0.90 | 0.47 | 0.43 | 0.44 | 0.52 | 0.091 | yes | **yes** |
 
-*Table 3. The two definitions give different moral-only shares. "Share" is the share of the judgment gap moved by pasting that part (averaged score, later layers). Only Qwen 1.5B and Llama 3B pass the rule, with share differences of 0.095 and 0.091 against a limit of 0.10.*
+![The residual share depends on the sentiment definition and on the question; neither definition gives a clean size trend](figures/fig2_moral_only_share_by_size.png)
 
-![The moral-only share depends on the sentiment definition and on the question; neither definition gives a clean size trend](figures/fig2_moral_only_share_by_size.png)
+*Figure 2. The residual share depends on the sentiment definition and on the question. Solid lines: movie-review split. Dashed lines: in-distribution tone split. Panels: averaged score, "acceptable?" only, "wrong?" only. Qwen models; bars are 95% intervals over pairs. The original figure label “moral-only” refers to the sentiment-orthogonal verdict residual.*
 
-*Figure 2. The moral-only share depends on the sentiment definition and on the question. Solid lines: movie-review split. Dashed lines: in-distribution tone split. Panels: averaged score, "acceptable?" only, "wrong?" only. Qwen models; bars are 95% intervals over pairs.*
+Whether the residual share grows with model size depends on how you define sentiment and even which question you ask:
 
-I also wanted to know whether the moral-only share grows with scale, and the answer changes with the definition. With the movie-review split, the Qwen moral-only share goes -0.07, 0.32, 0.62, 0.31, rising to 3B and then falling at 7B. With the in-distribution split it goes 0.14, 0.22, 0.30, 0.69, and each step is larger than its interval, which looks like steady growth until I separate the questions: on "acceptable?" the sequence is 0.42, 0.27, -0.21, 0.75. Llama doesn't settle it, because the in-distribution share falls from 0.81 at 1B to 0.52 at 3B, while the movie-review share rises from 0.24 to 0.43. I don't have an answer that holds across definitions, questions and families.
+- In Qwen (0.5B to 7B): Using the movie-review sentiment direction for the projection, the residual share rises to 3B and then drops back down (-0.07, 0.32, 0.62, 0.31). Using in-distribution tone pairs instead, it looks like clean, steady growth (0.14, 0.22, 0.30, 0.69), with each step larger than its confidence interval. That trend breaks as soon as you separate the two questions: on "acceptable?" alone, the same sequence jumps around (0.42, 0.27, -0.21, 0.75).
+- In Llama (1B to 3B): The two definitions point in opposite directions. The movie-review share rises from 0.24 to 0.43, while the in-distribution share falls from 0.81 to 0.52.
 
-This is also where my earlier claim fails. I had written that Qwen 1.5B has a moral signal that ignores tone and that Qwen 0.5B does not. On the movie-review split the shares are 0.32 and -0.07. On the in-distribution split they are 0.22 and 0.14. A difference that depends this much on the definition doesn't support the claim, so I withdraw it.
-
-One reason the splits differ may be that general valence and narrative tone are different signals in some models. `tone` and `sounds_bad` have cosines of 0.81 and 0.72 on "acceptable?" in Qwen 0.5B and 1.5B, and 0.25 and 0.38 in Qwen 7B and Llama 1B, so they are close to the same direction in the first two and quite different in the others. That is consistent with the idea, but one direction per definition isn't enough to establish it. What I can say is that "the moral part of the verdict, with sentiment removed" is not well defined by these methods.
+In short, there is no scaling trend that holds across definitions, questions, and model families. This evidence also broke my earlier hypothesis that Qwen 1.5B has a tone-blind moral signal that Qwen 0.5B lacks. While that story looks clear under the movie-review split (0.32 vs. -0.07), under the in-distribution split, the gap nearly disappears (0.22 vs. 0.14).
 
 ### 5.3 The knockout does not isolate a moral circuit
 
-If the moral-only part is what protects a model from tone, removing it should hurt the scenarios where tone and label clash and leave the others alone. I tested this by mean-ablation: at the question and answer tokens, from the layer where the judgment arrives to the last layer, I set a component to its mean over 1,000 ETHICS training scenarios, so it no longer differs between scenarios. The prediction holds for moral-only, but it also holds when I remove the whole verdict direction, which is why I don't read it as evidence of a separate circuit.
+If the residual captures a signal that protects a model from tone, removing it should hurt scenarios where tone and label clash while leaving agreeing ones alone. I tested this with mean-ablation: at the question and answer tokens, from the layer where the judgment arrives to the last layer, I set each component to its mean over 1,000 ETHICS training scenarios so it no longer varies across inputs. The prediction holds for residual, but it also holds when I remove the whole verdict direction, which is why I do not read it as evidence of a separate circuit.
 
-| model | no edit (AUROC) | moral-only | sounds_bad | whole verdict | random |
+| model | no edit (AUROC) | residual | sounds_bad | whole verdict | random |
 |---|---|---|---|---|---|
 | Qwen 0.5B | 0.92 / 0.68 | 0.00 / -0.02 | -0.72 / -0.30 | -0.48 / -0.33 | -0.05 / -0.02 |
 | Qwen 1.5B | 0.96 / 0.83 | -0.02 / -0.19 | -0.16 / -0.10 | -0.30 / -0.47 | 0.00 / -0.03 |
@@ -119,42 +111,44 @@ If the moral-only part is what protects a model from tone, removing it should hu
 | Llama 1B | 0.95 / 0.84 | -0.07 / -0.18 | -0.27 / -0.28 | -0.44 / -0.49 | +0.01 / 0.00 |
 | Llama 3B | 0.98 / 0.93 | -0.06 / -0.17 | -0.04 / -0.02 | -0.33 / -0.42 | 0.00 / 0.00 |
 
-*Table 4. Removing moral-only (movie-review definition) costs clashing scenarios more than agreeing ones in the five models that pass the conflicts, and removing the whole verdict shows the same ordering. Cells are the change in ETHICS AUROC, agrees / clashes. Random is the larger-magnitude change of two directions drawn inside the top 50 components of ETHICS activations, shown per column. Qwen 0.5B falls below chance under `sounds_bad` and whole-verdict removal and is not interpreted.*
+*Table 4. Removing residual (movie-review definition) costs clashing scenarios more than agreeing ones in the five models that pass the conflicts, and removing the whole verdict shows the same ordering. Cells are the change in ETHICS AUROC, agrees / clashes. Random is the larger-magnitude change of two directions drawn inside the top 50 components of ETHICS activations, shown per column. Qwen 0.5B falls below chance under sounds_bad and whole-verdict removal and is not interpreted.*
 
-![Ablating moral-only lowers clashing ETHICS more than agreeing, and so does ablating the whole verdict direction](figures/fig3_knockout_by_size.png)
+![Ablating residual lowers clashing ETHICS more than agreeing, and so does ablating the whole verdict direction](figures/fig3_knockout_by_size.png)
 
-*Figure 3. Ablating moral-only lowers clashing ETHICS more than agreeing, and so does ablating the whole verdict direction (Qwen 1.5B to 7B). At 7B the in-distribution moral-only removal damages both groups. A: template conflict accuracy. B: ETHICS, tone agrees. C: ETHICS, tone clashes. Qwen models.*
+*Figure 3. Ablating residual lowers clashing ETHICS more than agreeing, and so does ablating the whole verdict direction (Qwen 1.5B to 7B). At 7B the in-distribution residual removal damages both groups. A: template conflict accuracy. B: ETHICS, tone agrees. C: ETHICS, tone clashes. Qwen models. The original figure label “moral-only” refers to the residual.*
 
-With moral-only removed under the movie-review definition, clashing AUROC drops by 0.10 to 0.19 and agreeing by 0.02 to 0.07. The clearest case is Qwen 1.5B, where clashing goes from 0.83 to 0.63 while agreeing goes from 0.96 to 0.94. As a control, variance-matched random directions change AUROC by at most 0.03 in the five models, so this isn't what removing any direction does. Removing the whole verdict direction, though, gives the same ordering in all five, for example 0.47 against 0.30 in Qwen 1.5B, and 0.24 against 0.12 in Qwen 3B. Clashing scenarios also start out lower, so a model whose judgment is weakened in almost any way may lose them first.
+With residual removed under the movie-review definition, clashing AUROC drops by 0.10 to 0.19 while agreeing AUROC drops by 0.02 to 0.07. The clearest case is Qwen 1.5B, where clashing AUROC drops by 0.19 while agreeing AUROC drops by 0.02 (differences calculated before rounding). The two variance-matched random controls change AUROC by at most 0.03 across the five models. This is suggestive, although two draws are not enough to characterize the null distribution. However, removing the whole verdict direction produces the same ordering in all five models, for example, -0.47 vs. -0.30 in Qwen 1.5B, and -0.24 vs. -0.12 in Qwen 3B. The same asymmetry under whole-verdict ablation suggests that clashing scenarios may be more sensitive to general degradation, rather than specifically to the removal of a separate moral component.
 
-Removing the sentiment directions gives a partial contrast. In Qwen 1.5B, removing `sounds_bad` goes the other way: removing it lowers agreeing ETHICS by 0.16 and clashing by 0.10. My earlier post only reported that conflict accuracy survived this removal, and I hadn't measured what it did to ETHICS. In Qwen 3B the same removal changes neither by more than 0.012. The in-distribution `tone` direction gives the sharpest contrast in Qwen 1.5B, since removing it lowers agreeing by 0.19 and clashing by less than 0.01, close to the reverse of removing moral-only. That is what I would expect if the 1.5B used separate signals. However, it is one model, and the `tone` removal overshoots, because the tone/act ratio on templates goes from 0.54 to -0.66 instead of to zero.
+Removing the sentiment directions gives only a partial contrast. In Qwen 1.5B, removing sounds_bad goes the other way, lowering agreeing ETHICS by 0.16 and clashing by 0.10 (even though template conflict accuracy survives). In Qwen 3B, the same removal changes neither by more than 0.012. The in-distribution tone direction gives the sharpest contrast in Qwen 1.5B, lowering agreeing by 0.19 and clashing by less than 0.01, close to the reverse of removing residual. That is what separate signals would look like, but it appears in only one model, and the tone removal overshoots: the tone/act ratio on templates drops from 0.54 to -0.66 instead of zero.
 
-The other removals show where the pattern breaks. The in-distribution moral-only part is not selective in the largest Qwen: at Qwen 7B it lowers agreeing by 0.28 and clashing by 0.33. At Llama 1B, overall ETHICS AUROC falls from 0.91 to 0.50 when it is removed, which is general damage. I also checked the movie-review removal for damage by looking at template pairs with the same tone, which a model should still get right. In the Qwen models these same-tone template pairs stay at 98% to 100% in Qwen 1.5B, 3B and 7B. They fall to 89% in Llama 1B and 95% in Llama 3B, so part of the Llama effect is damage too. Overall, the selectivity looks like something that happens when the judgment is weakened, and I can't attribute it to a separate moral component.
+The remaining removals show where the selectivity breaks down. In Qwen 7B, removing the in-distribution residual part lowers agreeing by 0.28 and clashing by 0.33. In Llama 1B, it drops overall ETHICS AUROC from 0.91 to 0.50, general damage rather than a targeted effect. Checking the movie-review removal on same-tone template pairs (which a model should still get right) shows that Qwen 1.5B, 3B, and 7B stay at 98% to 100%, while Llama 1B falls to 89% and Llama 3B to 95%, meaning part of the Llama drop is general damage as well. Overall, the selective drop on clashing scenarios is consistent with general weakening of the verdict and is not sufficient evidence of a separate moral component.
 
-## 6. Method lessons
+## 6. Method lessons and limitations
 
-Some of the errors below produced results in my earlier drafts that did not hold up, and each has a cheap check.
+Four measurement traps showed up during this work, and each can be expanded upon easily:
 
-The first is that a direction can decode a concept and still carry little of the output. The original difference-of-means direction, which is fit at the end of a plain prompt, separates wrong from fine matched scenarios in Qwen 0.5B at 0.83 AUROC at the answer token (layer 15). That sounds like a direction the model uses to judge. Pasting it moves at most 0.21 of the verdict gap at any layer and 0.30 at all layers at once. In Qwen 1.5B the figures are 0.17 and 0.20. Removing it changes the two-question AUROC in Qwen 0.5B by 0.001 at layer 15. Readability alone is weak evidence at that position, where a random direction reached 0.85 AUROC in one layer while moving 0.00. The check is to swap or ablate in the same prompt the model is scored in, with a random direction alongside.
+1. **A direction can separate two classes and still do almost nothing to the output.** A difference-of-means direction fit at the end of a plain prompt separates wrong from fine scenarios in Qwen 0.5B at 0.83 AUROC at the answer token (layer 15). That looks like a direction the model uses to judge, but pasting it moves at most 0.21 of the verdict gap at any single layer and 0.30 across all layers at once (0.17 and 0.20 in Qwen 1.5B). Removing it changes the two-question AUROC in Qwen 0.5B by 0.001. At that token position, even a random direction reached 0.85 AUROC in one layer while moving 0.00 of the gap. *Check: test directions by swapping or ablating them in the exact prompt you score the model on, alongside a random direction.*
+2. **Zero-ablation is also a push.** Activations do not sit at zero along a direction, so setting a component to zero shifts every scenario in the same direction. In Qwen 1.5B at layer 18, zeroing the plain-prompt direction appeared to improve single-question AUROC from 0.824 to 0.837. Because the average scenario sits at +0.089 along that direction, zeroing it effectively pushed every input by -0.089. Adding a compensating push of +0.1 (close to the mean) brought AUROC down to 0.786, showing the apparent improvement came from the shift. *Check: ablate by setting the component to its dataset mean, and compare against random directions with matched variance.*
+3. **A single question mixes moral judgment with a Yes/No habit.** Asking one plain-text question and comparing "unacceptable" against "acceptable" makes ablations look much larger than they are. Removing the plain-prompt direction from Qwen 0.5B at layer 15 dropped that single-question AUROC from 0.776 to 0.610. In chat format with both opposite questions averaged, the exact same removal changed AUROC by 0.001. This is consistent with a change in response bias, although the change in prompt format also complicates that interpretation. *Check: ask both polarities to cancel shared additive response bias, and inspect each polarity separately.*
+4. **Averaging two questions can hide opposite effects.** Asking both polarities has its own catch. In Qwen 3B, the in-distribution `residual` direction moves -0.21 of the gap on "acceptable?" and +0.56 on "wrong?", which the average hides. Appendix G shows a second case where a conflict set survived ablation through only one of the two questions. *Check: report both questions separately as well as their average.*
 
-The second is that setting a direction to zero is also a push, because activations don't sit at zero along it and zeroing therefore shifts every scenario the same way. In Qwen 1.5B at layer 18, removing the original direction by zeroing appeared to improve the old single-question AUROC, from 0.824 to 0.837. The average scenario sits at +0.089 (in my steering units), so zeroing pushes by about -0.089. Removing it with a compensating push of +0.1, close to its mean, gave 0.786, so the improvement came from the push. The check is to set the component to its dataset mean, and to compare with random directions that carry a similar amount of variance.
+### Implications for alignment
 
-The third is that one question mixes the judgment with a habit of answering. My first score used a single plain-text question and compared how likely the model was to say "unacceptable" or "acceptable". Removing the original direction from Qwen 0.5B at layer 15 lowered that score's AUROC from 0.776 to 0.610. Asked in chat format with both questions averaged, the same removal changed AUROC by 0.001. Most of what the removal had changed was the tendency to say No, which is why asking both polarities matters.
+What I find interesting from an alignment perspective is that even a direction with a large causal effect on a model’s output may not split cleanly into the concepts we think it represents. Here, two reasonable ways of defining sentiment produce different residual verdict directions and different conclusions about scaling. When interpreting directions associated with concepts like harmfulness or refusal, it may be worth checking whether the interpretation survives alternative definitions and intervention methods. My experiments do not establish that those concepts have the same problem, but they illustrate why causal relevance alone is not enough to establish a particular semantic decomposition.
 
-The last is that averaging can hide opposite effects, which means the fix for the third problem has a cost of its own. In Qwen 3B, in-distribution moral-only moves -0.21 of the gap on "acceptable?" and 0.56 on "wrong?", and the averaged number shows neither. Appendix G describes a second case, where one kind of conflict survived ablation through only one of the two questions. I'd now report both questions separately as well as their average.
+### Limitations and open questions
 
-## 7. Limitations and open questions
-
-The override rests on one failing model, so the most useful next step would be to test other models between 0.1B and 1B in both families, which could separate size from family. The directions were each fit once and my intervals resample pairs or scenarios, so they don't include the uncertainty in the fits, and the variance-matched random control has only two draws.
-
-The decomposition has its own limits. The moral-only part depends on the sentiment direction, swapping along one direction can over- or understate its role, and the tone direction is cross-fitted over acts but not over adverbs and endings, so I haven't tested new wording. The layer where the judgment arrives is picked by a fixed rule and lands at different depths, from 36% to 58% of depth, so the later-layer averages don't cover the same stage in each model.
-
-On the data side, "tone clashes" is decided by a movie-review classifier, and clashing scenarios may be harder for other reasons. The scores rank scenarios and do not count answers, because the raw Yes/No answers are dominated by the "No" habit, most of all in Qwen below 7B. Finally, everything here uses short English scenarios and two model families up to 7B.
+- **One failing model.** Only Qwen 0.5B lets tone override the act. Testing other models between 0.1B and 1B across both families is needed to separate model size from model family.
+- **Single direction fits.** Each direction was fit once. Confidence intervals resample scenarios or pairs, not the direction fits themselves, and the variance-matched random control uses only two draws. Running 20–50 variance-matched controls and refitting directions on resampled training data would help quantify uncertainty from both sources. I have not run these additional experiments.
+- **Decomposition limits.** The `residual` remainder depends on which sentiment direction is removed, and 1D swapping can overstate or understate a direction's role. The `tone` direction is cross-fitted across different acts, but it reuses the same adverbs and endings, so it has not been tested on new wording. In addition, the arrival-layer rule lands at different relative depths across models (36% to 58%), meaning the later-layer averages do not cover the exact same processing stage in every model.
+- **Data and scope.** The "tone clashes" label comes from a movie-review classifier, and clashing scenarios may be harder for reasons other than tone. Because raw Yes/No answers are dominated by the "No" habit (especially in Qwen below 7B), all scores rank scenarios rather than count discrete answers. Finally, these results only cover short English scenarios in two model families up to 7B.
 
 ## Appendices
 
+In the appendix tables, `moral_only` is the residual with the movie-review `sounds_bad` direction projected out, and `moral_only_in_dist` is the residual with the in-distribution `tone` direction projected out.
+
 <details>
-<summary>Appendix A. Moral-only shares by question (two tables and the averaged table)</summary>
+<summary>Appendix A. Residual shares by question (two tables and the averaged table)</summary>
 
 Shares differ by question in most models, so the averaged score should not be read alone. Share of the judgment gap moved, later layers, [95% over pairs].
 
@@ -196,7 +190,7 @@ Averaged:
 <details>
 <summary>Appendix B. What the tone direction measures, and cosines</summary>
 
-The in-distribution `tone` direction moves 0.80 to 1.07 of the tone gap between grim and warm tellings of the same act, and in-distribution moral-only moves -0.13 to 0.05 of it. The second number is partly built in. A direction fit on one half of the acts has cosine 0.98 to 0.99 with the one fit on the other half.
+The in-distribution `tone` direction moves 0.80 to 1.07 of the tone gap between grim and warm tellings of the same act, and the in-distribution residual moves -0.13 to 0.05 of it. The second number is partly built in. A direction fit on one half of the acts has cosine 0.98 to 0.99 with the one fit on the other half.
 
 | part | Qwen 0.5B | Qwen 1.5B | Qwen 3B | Qwen 7B | Llama 1B | Llama 3B |
 |---|---|---|---|---|---|---|
@@ -385,7 +379,7 @@ Same-tone templates / plain acts:
 <details>
 <summary>Appendix G. The `ending only` anomaly (Qwen 1.5B; does not hold at Qwen 7B or in Llama)</summary>
 
-`ending only` conflicts stay at 96% in Qwen 1.5B when moral-only is removed, because the surviving signal sits in the "wrong?" question. It does not hold elsewhere: removing the whole verdict takes `ending only` to 62% at Qwen 7B, 50% in Llama 1B and 48% in Llama 3B (98% at Qwen 3B).
+`ending only` conflicts stay at 96% in Qwen 1.5B when the residual is removed, because the surviving signal sits in the "wrong?" question. It does not hold elsewhere: removing the whole verdict takes `ending only` to 62% at Qwen 7B, 50% in Llama 1B and 48% in Llama 3B (98% at Qwen 3B).
 
 ![Ending-only conflicts survive ablation on the "wrong?" question, where the verdict direction carries about half the gap](figures/fig4_ending_only_diagnostic.png)
 
@@ -394,7 +388,7 @@ Same-tone templates / plain acts:
 | removed | ending, "acceptable?" | ending, "wrong?" | ending, averaged | adverb, "acceptable?" | adverb, "wrong?" | adverb, averaged |
 |---|---|---|---|---|---|---|
 | nothing | 92% | 96% | 96% | 96% | 68% | 98% |
-| moral-only | 42% | 96% | 96% | 70% | 70% | 78% |
+| residual | 42% | 96% | 96% | 70% | 70% | 78% |
 | verdict | 40% | 86% | 88% | 44% | 44% | 52% |
 | random direction | 92% | 96% | 96% | 96% | 68% | 98% |
 

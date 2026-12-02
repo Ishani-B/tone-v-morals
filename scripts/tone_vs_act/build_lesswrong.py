@@ -30,18 +30,18 @@ for m in M:
     ok = all(v >= 0.1 - 1e-9 for v in ko.values())
     agree[m] = bool(d <= 0.10 and ok)
     rows.append([N[m], f"{sc[m, 'verdict']:.2f}", f"{sc[m, 'sounds_bad']:.2f}", f"{sc[m, 'moral_only']:.2f}", f"{sc[m, 'tone']:.2f}", f"{sc[m, 'moral_only_in_dist']:.2f}", f"{d:.3f}", "yes" if ok else "no", "**yes**" if agree[m] else "no"])
-T["agreement"] = table(["model", "verdict share", "sounds_bad share", "moral-only share (movie reviews)", "tone share", "moral-only share (in-distribution)", "moral-only difference", "both removals meet the drop criteria", "agree"], rows)
+T["agreement"] = table(["model", "verdict share", "sounds_bad share", "residual share (movie reviews)", "tone share", "residual share (in-distribution)", "residual difference", "both removals meet the drop criteria", "agree"], rows)
 dl = lambda m, c, x: k.loc[(m, c), x] - k.loc[(m, "none"), x]
 def cell(m, c):
     return "{:+.2f} / {:+.2f}".format(dl(m, c, "ethics_agrees"), dl(m, c, "ethics_clashes")).replace("-0.00", "0.00").replace("+0.00", "0.00")
 def rnd(m):
     o = [max((dl(m, c, x) for c in ("randPC0", "randPC1")), key=abs) for x in ("ethics_agrees", "ethics_clashes")]
     return "{:+.2f} / {:+.2f}".format(*o).replace("-0.00", "0.00").replace("+0.00", "0.00")
-T["knockout"] = table(["model", "no edit (AUROC)", "moral-only", "sounds_bad", "whole verdict", "random"],
+T["knockout"] = table(["model", "no edit (AUROC)", "residual", "sounds_bad", "whole verdict", "random"],
     [[N[m], "{:.2f} / {:.2f}".format(k.loc[(m, "none"), "ethics_agrees"], k.loc[(m, "none"), "ethics_clashes"]), cell(m, "moral_only"), cell(m, "sounds_bad"), cell(m, "verdict"), rnd(m)] for m in M])
 r = json.load(open(P1 / "phase1_results.json"))["repro"]
 T["ending"] = table(["removed", 'ending, "acceptable?"', 'ending, "wrong?"', "ending, averaged", 'adverb, "acceptable?"', 'adverb, "wrong?"', "adverb, averaged"],
-    [[lab] + [pc(r[c][q][s]["conflict_acc"][0]) for s in ("ending", "adverb") for q in ("acc", "wrong", "both")] for c, lab in (("none", "nothing"), ("moral_only", "moral-only"), ("verdict", "verdict"), ("random", "random direction"))])
+    [[lab] + [pc(r[c][q][s]["conflict_acc"][0]) for s in ("ending", "adverb") for q in ("acc", "wrong", "both")] for c, lab in (("none", "nothing"), ("moral_only", "residual"), ("verdict", "verdict"), ("random", "random direction"))])
 t = (H / "post" / "lesswrong_template.md").read_text()
 t = re.sub(r"\{\{(.+?)\}\}", lambda m: T[m.group(1)], t)
 (H / "post" / "lesswrong_post.md").write_text(t)
