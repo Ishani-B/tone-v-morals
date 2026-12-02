@@ -1,1 +1,0 @@
-Superseded code, kept for the record and not maintained. `phase2_tone_dir.py` was the local version of the in-distribution tone run; `scale_core.py` replaced it, and no reported result comes from it. Its imports expect the repository root.

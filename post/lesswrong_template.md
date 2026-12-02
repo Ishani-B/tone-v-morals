@@ -246,6 +246,6 @@ I have not established why the "wrong?" direction for `ending` differs from `ver
 
 Two statements from my earlier drafts change. I withdraw "Qwen 1.5B has a moral signal that Qwen 0.5B lacks" (section 5.2). I also reported that conflicts survive removing `sounds_bad` in Qwen 1.5B without having measured ETHICS, which that removal lowers (section 5.3). The earlier size result on the plain-text score is not carried forward, because that score measured the "No" habit.
 
-The tables come from `scripts/tone_vs_act/`, reading `results/`. The numbers in section 6 come from older runs in `tmp/modal_results/`, which are not in the repository. Earlier drafts are kept in `post/archive/` and `post/post_links.md`.
+The tables come from `scripts/tone_vs_act/`, reading `results/`. The numbers in section 6 come from older runs in `tmp/modal_results/`, which are not in the repository. Earlier drafts are in the repository's git history.
 
 </details>

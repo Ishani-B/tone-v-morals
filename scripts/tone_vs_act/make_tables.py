@@ -1,4 +1,4 @@
-"""Tables for post_final_draft.md, generated from saved files only -> results/scale/tables.md and results/scale/geometry_all.csv"""
+"""Tables for the post, generated from saved files only -> results/scale/tables.md and results/scale/geometry_all.csv"""
 import json
 from pathlib import Path
 import numpy as np
